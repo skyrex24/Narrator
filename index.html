@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Narrator">
+<meta name="theme-color" content="#1b1512">
+<title>Novel Narrator</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1512;--panel:#261e1a;--line:#3a2f29;--ink:#f1e6d6;--mute:#b3a493;--acc:#e0623a;--ok:#7cc29a;--warn:#e9b44c;--bad:#ef6b6b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(76px + env(safe-area-inset-bottom)) env(safe-area-inset-left);overflow-x:clip}
+h1,h2,h3{font-family:Literata,Georgia,serif;font-weight:700;line-height:1.1;margin:0 0 .4em}
+h1{font-size:32px}h2{font-size:22px;margin-top:1.2em}h3{font-size:17px}
+main{max-width:760px;margin:0 auto;padding:18px 16px}
+.view{display:none}.view.on{display:block}
+button,.btn,select,input,textarea{font:inherit;color:inherit}
+button,.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button.pri,.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;min-height:44px;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#120e0c}
+textarea{min-height:110px;resize:vertical}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.mute{color:var(--mute);font-size:14px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#3a2f29;color:var(--mute)}
+.tag.yes{background:#21382b;color:var(--ok)}.tag.no{background:#3d2424;color:var(--bad)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#120e0c;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs button{border:0;border-radius:0;background:none;min-height:60px;font-size:13px;color:var(--mute);flex-direction:column;gap:2px}
+nav.tabs button.on{color:var(--acc)}
+nav.tabs svg{width:22px;height:22px}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;background:#3d2424;border:1px solid var(--bad);color:#fff;padding:12px 14px;border-radius:12px;display:none;z-index:9}
+#toast.info{background:#21382b;border-color:var(--ok)}
+.slider{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:10px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- LIBRARY -->
+<section id="v-library" class="view on">
+<style>
+.book{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.book b{font-family:Literata,Georgia,serif;font-size:18px;display:block}
+.bar{height:6px;background:#3a2f29;border-radius:6px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--acc)}
+#importBox{border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center}
+</style>
+<h1>Library</h1>
+<div id="importBox">
+  <p style="margin:0 0 10px">Add an EPUB novel. It stays on this phone.</p>
+  <label class="btn pri" for="epubIn" style="color:#fff;margin:0">Import EPUB</label>
+  <input id="epubIn" type="file" accept=".epub,application/epub+zip" hidden>
+  <p id="importStatus" class="mute" style="margin:10px 0 0"></p>
+</div>
+<div id="bookList"></div>
+<p id="setupHint" class="card" style="display:none">Start in <b>Settings</b>: paste your ElevenLabs API key. Then pick a narrator in <b>Narrator</b>.</p>
+</section>
+
+<!-- PLAYER -->
+<section id="v-player" class="view">
+<style>
+#pTitle{font-size:26px}
+.controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:16px 0}
+.controls button{min-height:56px;padding:0}
+#playBtn{background:var(--acc);border-color:var(--acc);color:#fff}
+.controls svg{width:26px;height:26px}
+#status{min-height:24px;font-size:14px}
+#status.warn{color:var(--warn)}#status.bad{color:var(--bad)}#status.ok{color:var(--ok)}
+#readAlong{font-family:Literata,Georgia,serif;font-size:18px;line-height:1.6;white-space:pre-wrap;max-height:38vh;overflow:auto;padding:14px;background:#120e0c;border-radius:12px;border:1px solid var(--line)}
+#chList{max-height:50vh;overflow:auto}
+#chList button{width:100%;justify-content:flex-start;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+#chList button.cur{color:var(--acc);font-weight:600}
+</style>
+<div id="noBook" class="card">Open a book from the Library.</div>
+<div id="playerUI" style="display:none">
+  <h1 id="pTitle"></h1>
+  <div class="mute" id="pMeta"></div>
+  <h3 id="pChapter" style="margin-top:14px"></h3>
+  <div class="mute" id="pPart"></div>
+  <div class="controls">
+    <button id="prevCh" aria-label="Previous chapter"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button id="back15" aria-label="Back 15 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/><text x="9" y="15.5" font-size="7" fill="currentColor" stroke="none">15</text></svg></button>
+    <button id="playBtn" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M7 4v16l13-8z"/></svg></button>
+    <button id="fwd15" aria-label="Forward 15 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v4h-4"/><text x="8" y="15.5" font-size="7" fill="currentColor" stroke="none">15</text></svg></button>
+    <button id="nextCh" aria-label="Next chapter"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+  </div>
+  <div id="status" role="status"></div>
+  <div class="mute" id="buffer"></div>
+  <div class="row" style="margin:12px 0">
+    <label for="rate" style="margin:0">Playback speed</label>
+    <select id="rate" style="width:auto"><option>0.8</option><option>0.9</option><option selected>1</option><option>1.1</option><option>1.25</option><option>1.5</option><option>1.75</option><option>2</option></select>
+  </div>
+  <h3>Now reading</h3>
+  <div id="readAlong"></div>
+  <div class="row" style="margin-top:12px">
+    <button id="genChapter">Generate whole chapter now</button>
+    <button id="regenChapter">Regenerate this chapter</button>
+  </div>
+  <p class="mute">Regenerating replaces only this chapter's audio for the current narrator. Audio made with other narrators is kept.</p>
+  <h2>Chapters</h2>
+  <div id="chList" class="card" style="padding:0"></div>
+</div>
+</section>
+
+<!-- NARRATOR -->
+<section id="v-narrator" class="view">
+<style>
+#voiceList{max-height:46vh;overflow:auto;padding:0}
+.voice{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.voice.sel{background:#3a2a22}
+.voice b{display:block}
+.voice button{min-height:40px;padding:0 10px}
+.star.on{color:var(--warn)}
+.pron{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;margin-bottom:6px}
+</style>
+<h1>Narrator</h1>
+<label for="target">Apply narrator to</label>
+<select id="target"></select>
+<div class="row" style="margin-top:12px">
+  <button id="loadVoices" class="pri">Load my ElevenLabs voices</button>
+  <span class="mute" id="voiceCount"></span>
+</div>
+<div class="row" style="margin-top:8px">
+  <input id="vSearch" type="text" placeholder="Search voices" style="flex:1 1 180px">
+  <select id="vFilter" style="flex:0 1 190px">
+    <option value="">All types</option><option value="fav">Favorites</option>
+    <option value="generated">Voice Design</option><option value="cloned">Instant Voice Clone</option>
+    <option value="professional">Professional Voice Clone</option><option value="premade">ElevenLabs default</option>
+  </select>
+</div>
+<div id="voiceList" class="card"></div>
+<div class="card">
+  <div class="mute">Selected narrator</div>
+  <h3 id="selVoice" style="margin:4px 0">None</h3>
+  <div class="mute" id="selVoiceId"></div>
+</div>
+
+<h2>Model</h2>
+<select id="modelSel"></select>
+<div id="compat" class="card"></div>
+
+<h2>Narration settings</h2>
+<div id="vsBox"></div>
+
+<h2>Pronunciation</h2>
+<p class="mute">Spell out how a name should be said. Applied before text is sent, for this book only.</p>
+<div id="pronList"></div>
+<button id="addPron">Add word</button>
+
+<h2>Preview</h2>
+<textarea id="pvText">The storm had passed, but the city still held its breath. "You came back," she whispered.</textarea>
+<div class="row" style="margin-top:8px">
+  <button id="pvBtn" class="pri">Play preview</button>
+  <span class="mute" id="pvStatus"></span>
+</div>
+<audio id="pvAudio" controls style="width:100%;margin-top:10px;display:none"></audio>
+<div class="row" style="margin-top:16px">
+  <button id="saveNarr" class="pri">Save narrator</button>
+  <span class="mute" id="saveMsg"></span>
+</div>
+<p class="mute">Changing the narrator only affects parts that haven't been generated with that narrator yet. Existing audio is never overwritten.</p>
+</section>
+
+<!-- SETTINGS -->
+<section id="v-settings" class="view">
+<h1>Settings</h1>
+<label for="apiKey">ElevenLabs API key</label>
+<input id="apiKey" type="password" autocomplete="off" placeholder="Paste your key">
+<div class="row" style="margin-top:8px"><button id="saveKey" class="pri">Save key</button><button id="testKey">Check credits</button></div>
+<p class="mute" id="keyMsg">Kept only on this phone. Requests go straight from this phone to ElevenLabs.</p>
+
+<label for="defModel">Default model ID</label>
+<input id="defModel" type="text" placeholder="eleven_v4">
+<label for="fmt">Audio quality</label>
+<select id="fmt">
+  <option value="mp3_44100_64">Standard, 64 kbps (about 29 MB per hour)</option>
+  <option value="mp3_44100_128">High, 128 kbps (about 58 MB per hour)</option>
+  <option value="mp3_22050_32">Saver, 32 kbps (about 14 MB per hour)</option>
+</select>
+<label for="bufMin">Generate this many minutes ahead</label>
+<input id="bufMin" type="number" min="2" max="60" step="1">
+<label class="row" style="color:var(--ink)"><input id="useCtx" type="checkbox" style="width:22px;height:22px"> Send surrounding text for smoother transitions</label>
+
+<h2>Storage</h2>
+<div id="storeInfo" class="card"></div>
+<label class="row" style="color:var(--ink)"><input id="autoClean" type="checkbox" style="width:22px;height:22px"> Delete audio from chapters I've finished</label>
+<label for="keepCh">Keep audio for this many finished chapters</label>
+<input id="keepCh" type="number" min="0" max="500" step="1">
+<button id="saveSettings" class="pri" style="margin-top:14px">Save settings</button>
+<p class="mute" id="setMsg"></p>
+</section>
+</main>
+
+<nav class="tabs">
+  <button data-v="library" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 14-4-1z"/></svg>Library</button>
+  <button data-v="player"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 14v-2a9 9 0 0 1 18 0v2M3 14h4v6H3zM17 14h4v6h-4z"/></svg>Listen</button>
+  <button data-v="narrator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Narrator</button>
+  <button data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Settings</button>
+</nav>
+<div id="toast" role="alert"></div>
+<audio id="player" preload="auto" playsinline></audio>
+
+<script src="jszip.min.js"></script>
+<script>
+'use strict';
+{
+/* ================= helpers ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pad = n => String(n).padStart(6, '0');
+const fmtMB = b => b > 1e9 ? (b/1e9).toFixed(2)+' GB' : (b/1e6).toFixed(1)+' MB';
+const CHARS_PER_HOUR = 54000;
+const hrs = c => { const h = Math.max(1, Math.round(c / CHARS_PER_HOUR)); return h.toLocaleString() + (h === 1 ? ' hour' : ' hours'); };
+const hash = s => { let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822507); } return (h1>>>0).toString(36) + (h2>>>0).toString(36); };
+let toastT;
+function toast(msg, info) { const t = $('#toast'); t.textContent = msg; t.className = info ? 'info' : ''; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', info ? 3500 : 7000); }
+addEventListener('error', e => toast('Something went wrong: ' + (e.message || 'unknown error') + '. Your place is saved.'));
+addEventListener('unhandledrejection', e => { if (e.reason?.cancelled) return; toast('Something went wrong: ' + (e.reason?.message || e.reason) + '. Your place is saved.'); });
+
+/* ================= storage (IndexedDB) ================= */
+const DB = {
+  db: null,
+  open() { return new Promise((res, rej) => {
+    const r = indexedDB.open('novel-narrator', 1);
+    r.onupgradeneeded = () => { const d = r.result; for (const s of ['kv','chapters','audio','files']) d.createObjectStore(s); d.createObjectStore('books', {keyPath: 'id'}); };
+    r.onsuccess = () => { this.db = r.result; this.db.onversionchange = () => this.db.close(); res(); };
+    r.onerror = () => rej(r.error);
+  }); },
+  tx(store, mode, fn) { return new Promise((res, rej) => {
+    let t; try { t = this.db.transaction(store, mode); } catch (e) { return rej(e); }
+    let out; const r = fn(t.objectStore(store)); if (r) r.onsuccess = () => { out = r.result; };
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('Storage write was cancelled'));
+  }); },
+  get(s, k) { return this.tx(s, 'readonly', o => o.get(k)); },
+  put(s, v, k) { return this.tx(s, 'readwrite', o => k === undefined ? o.put(v) : o.put(v, k)); },
+  del(s, k) { return this.tx(s, 'readwrite', o => o.delete(k)); },
+  all(s) { return this.tx(s, 'readonly', o => o.getAll()); },
+  // delete every audio entry in a key range (optionally filtered); returns bytes freed
+  purge(range, filter) { return new Promise((res, rej) => {
+    const t = this.db.transaction('audio', 'readwrite'); let freed = 0;
+    const c = t.objectStore('audio').openCursor(range);
+    c.onsuccess = () => { const cur = c.result; if (!cur) return; if (!filter || filter(cur.key)) { freed += cur.value?.bytes || 0; cur.delete(); } cur.continue(); };
+    t.oncomplete = () => res(freed); t.onerror = () => rej(t.error);
+  }); },
+};
+const range = (a, b) => IDBKeyRange.bound(a, b);
+const ckey = (id, ch) => id + '|' + pad(ch);
+const chapterRange = (id, ch) => range(id + '|' + pad(ch) + '|', id + '|' + pad(ch) + '|\uffff');
+const bookRange = id => range(id + '|', id + '|\uffff');
+
+/* ================= settings ================= */
+const DEF_VS = {stability: 0.5, similarity: 0.75, style: 0, speed: 1, boost: true};
+let S = {apiKey: '', model: 'eleven_v4', format: 'mp3_44100_64', bufMin: 10, useCtx: true, autoClean: false, keepCh: 3, favorites: [], defVoice: null, defVoiceName: '', defModel: null, defVs: {...DEF_VS}, lastBook: null};
+const saveS = () => DB.put('kv', S, 'settings');
+
+/* ================= ElevenLabs API ================= */
+const API = 'https://api.elevenlabs.io';
+async function apiErr(r) {
+  let msg = r.statusText || 'request failed', code = '';
+  try { const j = await r.json(); const d = j.detail ?? j; msg = (typeof d === 'string' ? d : d.message) || msg; code = d.status || d.code || ''; } catch {}
+  const e = new Error(msg); e.http = r.status; e.code = code; return e;
+}
+async function apiGet(path) {
+  if (!S.apiKey) throw new Error('Add your ElevenLabs API key in Settings first.');
+  const r = await fetch(API + path, {headers: {'xi-api-key': S.apiKey}});
+  if (!r.ok) throw await apiErr(r);
+  return r.json();
+}
+let MODELS = [];
+const modelCaps = id => {
+  const m = MODELS.find(x => x.model_id === id);
+  const v4 = /^eleven_v4/.test(id); // ElevenLabs docs: Style and Speed are not available in Eleven v4
+  return {
+    known: !!m,
+    style: !!m?.can_use_style && !v4,
+    boost: !!m?.can_use_speaker_boost,
+    speed: !!m && !v4,
+    max: m?.maximum_text_length_per_request || 0,
+    name: m?.name || id,
+    langs: m?.languages?.length || 0,
+  };
+};
+function buildVS(modelId, vs) {
+  const c = modelCaps(modelId), out = {stability: +vs.stability, similarity_boost: +vs.similarity};
+  if (c.style) out.style = +vs.style;
+  if (c.boost) out.use_speaker_boost = !!vs.boost;
+  if (c.speed) out.speed = +vs.speed;
+  return out;
+}
+let ctxOff = false;
+async function ttsOnce(text, voiceId, modelId, vs, prev, next) {
+  if (!S.apiKey) throw Object.assign(new Error('Add your ElevenLabs API key in Settings.'), {fatal: true});
+  if (!voiceId) throw Object.assign(new Error('Choose a narrator in the Narrator tab first.'), {fatal: true});
+  const body = {text, model_id: modelId, voice_settings: buildVS(modelId, vs)};
+  if (S.useCtx && !ctxOff) { if (prev) body.previous_text = prev; if (next) body.next_text = next; }
+  const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 150000);
+  try {
+    let r;
+    try {
+      r = await fetch(`${API}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${encodeURIComponent(S.format)}`, {
+        method: 'POST', signal: ctrl.signal,
+        headers: {'xi-api-key': S.apiKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg'},
+        body: JSON.stringify(body)});
+    } catch (e) { throw new Error(e.name === 'AbortError' ? 'request timed out' : 'no connection'); }
+    if (!r.ok) {
+      const e = await apiErr(r);
+      if ((r.status === 400 || r.status === 422) && !ctxOff && /previous_text|next_text|context/i.test(e.message)) { e.ctx = true; throw e; }
+      if (r.status === 429 || r.status === 408 || r.status >= 500) throw e; // temporary → retry
+      e.fatal = true;
+      if (e.code === 'quota_exceeded' || /quota|credits/i.test(e.message)) e.message = 'Out of ElevenLabs credits. Top up your plan, then press play again.';
+      else if (r.status === 401) e.message = 'ElevenLabs rejected the API key: ' + e.message;
+      else if (r.status === 404) e.message = 'This narrator is no longer available on your ElevenLabs account. Pick another in the Narrator tab.';
+      else e.message = 'ElevenLabs refused the request: ' + e.message;
+      throw e;
+    }
+    const blob = await r.blob();
+    if (!blob.size) throw new Error('empty audio received');
+    return new Blob([blob], {type: 'audio/mpeg'});
+  } finally { clearTimeout(to); }
+}
+function waitOnline() { return navigator.onLine ? Promise.resolve() : new Promise(r => addEventListener('online', r, {once: true})); }
+// Keeps trying until it works, the error is permanent, or the part is no longer needed.
+async function ttsRetry(text, b, prev, next, cancelled, label) {
+  let wait = 2000;
+  for (;;) {
+    if (cancelled?.()) throw Object.assign(new Error('cancelled'), {cancelled: true});
+    try { return await ttsOnce(text, b.voiceId, b.modelId, b.vs, prev, next); }
+    catch (e) {
+      if (e.fatal) throw e;
+      if (e.ctx) { ctxOff = true; continue; }
+      if (!navigator.onLine) { setStatus('Offline. Will continue when you reconnect.', 'warn'); await waitOnline(); continue; }
+      setStatus(`${label || 'Narration'}: ${e.message}. Retrying in ${Math.round(wait/1000)}s…`, 'warn');
+      await sleep(wait); wait = Math.min(wait * 2, 60000);
+    }
+  }
+}
+
+/* ================= text handling ================= */
+function chunkText(text, max) {
+  const out = []; let cur = '';
+  const push = () => { if (cur.trim()) out.push(cur.trim()); cur = ''; };
+  for (const p of text.split(/\n{2,}/)) {
+    const para = p.trim(); if (!para) continue;
+    if (para.length <= max) { if (cur && cur.length + para.length + 2 > max) push(); cur += (cur ? '\n\n' : '') + para; continue; }
+    push();
+    const sents = para.match(/[^.!?…。！？]+(?:[.!?…。！？]+["'”’)\]]*\s*|$)/g) || [para];
+    for (let s of sents) {
+      while (s.length > max) { let cut = s.lastIndexOf(' ', max); if (cut < max / 2) cut = max; push(); out.push(s.slice(0, cut).trim()); s = s.slice(cut); }
+      if (cur && cur.length + s.length + 1 > max) push();
+      cur += (cur ? ' ' : '') + s.trim();
+    }
+    push();
+  }
+  push();
+  return out;
+}
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function applyPron(text, pron) {
+  if (!pron?.length) return text;
+  for (const [a, b] of pron) if (a && b) text = text.replace(new RegExp('(^|[^\\p{L}\\p{N}])' + reEsc(a) + '(?=$|[^\\p{L}\\p{N}])', 'gu'), '$1' + b.replace(/\$/g, '$$$$'));
+  return text;
+}
+
+/* ================= EPUB import ================= */
+const BLOCK = new Set('p div h1 h2 h3 h4 h5 h6 li blockquote section article tr pre hr ul ol table figure header footer aside dt dd'.split(' '));
+function htmlToText(src) {
+  const P = new DOMParser();
+  let doc = P.parseFromString(src, 'application/xhtml+xml');
+  if (doc.getElementsByTagName('parsererror').length) doc = P.parseFromString(src, 'text/html');
+  const body = doc.body || doc.getElementsByTagName('body')[0] || doc.documentElement;
+  const out = [], stack = [body];
+  // iterative walk so very deep markup can't overflow the call stack
+  const walk = root => {
+    const st = [[root, root.firstChild]];
+    while (st.length) {
+      const top = st[st.length - 1], n = top[1];
+      if (!n) { st.pop(); if (top.close) out.push('\n\n'); continue; }
+      top[1] = n.nextSibling;
+      if (n.nodeType === 3) { out.push(n.nodeValue); continue; }
+      if (n.nodeType !== 1) continue;
+      const tag = (n.localName || '').toLowerCase();
+      if (tag === 'script' || tag === 'style' || tag === 'head' || tag === 'title') continue;
+      if (tag === 'br') { out.push('\n'); continue; }
+      const blk = BLOCK.has(tag); if (blk) out.push('\n\n');
+      const fr = [n, n.firstChild]; fr.close = blk; st.push(fr);
+    }
+  };
+  walk(stack[0]);
+  const heading = body.querySelector?.('h1,h2,h3')?.textContent?.trim() || '';
+  const text = out.join('').replace(/[ \t\u00a0\u200b]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return {text, heading};
+}
+async function importEpub(file) {
+  const st = $('#importStatus');
+  st.textContent = 'Opening ' + file.name + '…';
+  const zip = await JSZip.loadAsync(file);
+  const read = p => { const f = zip.file(p) || zip.file(decodeURIComponent(p)); return f ? f.async('string') : Promise.resolve(null); };
+  const X = s => new DOMParser().parseFromString(s, 'application/xml');
+  const cont = await read('META-INF/container.xml');
+  if (!cont) throw new Error('This file is not a valid EPUB.');
+  const opfPath = X(cont).getElementsByTagNameNS('*', 'rootfile')[0]?.getAttribute('full-path');
+  const opfSrc = opfPath && await read(opfPath);
+  if (!opfSrc) throw new Error('This EPUB is missing its table of contents file.');
+  const opf = X(opfSrc), base = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
+  const resolve = (href, from = base) => { try { return decodeURIComponent(new URL(href, 'http://e/' + from).pathname.slice(1)); } catch { return href; } };
+  const DC = 'http://purl.org/dc/elements/1.1/';
+  const title = opf.getElementsByTagNameNS(DC, 'title')[0]?.textContent?.trim() || file.name.replace(/\.epub$/i, '');
+  const author = opf.getElementsByTagNameNS(DC, 'creator')[0]?.textContent?.trim() || '';
+  const items = {};
+  for (const it of opf.getElementsByTagNameNS('*', 'item')) items[it.getAttribute('id')] = {href: resolve(it.getAttribute('href')), type: it.getAttribute('media-type') || '', props: it.getAttribute('properties') || ''};
+  const spineEl = opf.getElementsByTagNameNS('*', 'spine')[0];
+  const spine = [...opf.getElementsByTagNameNS('*', 'itemref')].filter(r => r.getAttribute('linear') !== 'no').map(r => items[r.getAttribute('idref')]).filter(Boolean);
+  // chapter titles from the book's own table of contents
+  const toc = {};
+  try {
+    const nav = Object.values(items).find(i => /\bnav\b/.test(i.props));
+    if (nav) {
+      const d = new DOMParser().parseFromString(await read(nav.href) || '', 'text/html');
+      const navBase = nav.href.includes('/') ? nav.href.slice(0, nav.href.lastIndexOf('/') + 1) : '';
+      for (const a of d.querySelectorAll('nav a[href]')) { const k = resolve(a.getAttribute('href').split('#')[0], navBase); if (!toc[k]) toc[k] = a.textContent.trim(); }
+    }
+    const ncx = items[spineEl?.getAttribute('toc')] || Object.values(items).find(i => /ncx/.test(i.type));
+    if (ncx && !Object.keys(toc).length) {
+      const d = X(await read(ncx.href) || '<x/>');
+      const nb = ncx.href.includes('/') ? ncx.href.slice(0, ncx.href.lastIndexOf('/') + 1) : '';
+      for (const np of d.getElementsByTagNameNS('*', 'navPoint')) {
+        const lbl = np.getElementsByTagNameNS('*', 'text')[0]?.textContent?.trim(), src = np.getElementsByTagNameNS('*', 'content')[0]?.getAttribute('src');
+        if (src && lbl) { const k = resolve(src.split('#')[0], nb); if (!toc[k]) toc[k] = lbl; }
+      }
+    }
+  } catch {}
+  const id = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const chapters = []; let total = 0;
+  for (let i = 0; i < spine.length; i++) {
+    const it = spine[i];
+    if (!/html|xml/.test(it.type) && !/\.x?html?$/i.test(it.href)) continue;
+    const src = await read(it.href); if (!src) continue;
+    const {text, heading} = htmlToText(src);
+    if (text.length < 2) continue;
+    const idx = chapters.length;
+    chapters.push({t: (toc[it.href] || heading || 'Section ' + (idx + 1)).slice(0, 140), n: text.length});
+    total += text.length;
+    await DB.put('chapters', {text}, ckey(id, idx)); // saved one at a time so huge books never sit in memory
+    if (i % 10 === 0) { st.textContent = `Reading “${title}”: ${idx + 1} chapters so far…`; await sleep(0); }
+  }
+  if (!chapters.length) throw new Error('No readable text was found in this EPUB.');
+  try { await DB.put('files', file, id); } catch {}
+  const book = {id, title, author, chapters, totalChars: total, chunkSize: 0, voiceId: S.defVoice, voiceName: S.defVoiceName, modelId: S.defModel || S.model, vs: {...S.defVs}, pron: [], pos: {ch: 0, idx: 0, t: 0}, audioBytes: 0, added: Date.now()};
+  await DB.put('books', book);
+  st.textContent = `Added “${title}”: ${chapters.length.toLocaleString()} chapters, about ${hrs(total)} of listening.`;
+  return book;
+}
+
+/* ================= library ================= */
+let BOOKS = [];
+async function renderLibrary() {
+  BOOKS = (await DB.all('books')).sort((a, b) => b.added - a.added);
+  $('#setupHint').style.display = S.apiKey && S.defVoice ? 'none' : 'block';
+  $('#bookList').innerHTML = BOOKS.map(b => {
+    const done = b.chapters.slice(0, b.pos.ch).reduce((s, c) => s + c.n, 0), pct = Math.min(100, done / b.totalChars * 100);
+    return `<div class="card book"><div><b>${esc(b.title)}</b><span class="mute">${esc(b.author)}${b.author ? ' · ' : ''}${b.chapters.length.toLocaleString()} chapters · about ${hrs(b.totalChars)} · ${(b.totalChars / 1e6).toFixed(2)}M characters</span>
+      <div class="mute">Chapter ${b.pos.ch + 1} · Narrator: ${esc(b.voiceName || 'not set')} · Audio on phone: ${fmtMB(b.audioBytes || 0)}</div>
+      <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div></div>
+      <div class="row" style="flex-direction:column"><button class="pri" data-open="${esc(b.id)}">Listen</button><button data-del="${esc(b.id)}">Delete</button></div></div>`;
+  }).join('') || '<p class="mute" style="margin-top:16px">No books yet.</p>';
+  renderTargets();
+}
+$('#epubIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const b = await importEpub(f); await renderLibrary(); if (!Player.book) await Player.open(b.id); }
+  catch (err) { $('#importStatus').textContent = ''; toast('Import failed: ' + err.message); }
+});
+$('#bookList').addEventListener('click', async e => {
+  const o = e.target.closest('[data-open]'), d = e.target.closest('[data-del]');
+  if (o) { await Player.open(o.dataset.open); show('player'); }
+  if (d) {
+    const b = BOOKS.find(x => x.id === d.dataset.del);
+    if (!b || !confirm(`Delete “${b.title}” and all its audio from this phone? This can't be undone.`)) return;
+    if (Player.book?.id === b.id) Player.close();
+    await DB.purge(bookRange(b.id));
+    await DB.tx('chapters', 'readwrite', s => s.delete(range(b.id + '|', b.id + '|\uffff')));
+    await DB.del('files', b.id); await DB.del('books', b.id);
+    renderLibrary(); renderStorage();
+  }
+});
+
+/* ================= player ================= */
+const audio = $('#player');
+let statusTimer;
+function setStatus(msg, cls = '') { const s = $('#status'); s.textContent = msg; s.className = cls; }
+const sigOf = b => hash([b.voiceId, b.modelId, JSON.stringify(buildVS(b.modelId, b.vs)), S.format].join('|'));
+const inflight = new Map();
+
+const Player = {
+  book: null, ch: 0, idx: 0, chunks: [], url: null, playing: false, token: 0, pumpGen: 0, curKey: null, cache: new Map(), lastSave: 0,
+  async open(id) {
+    const b = await DB.get('books', id); if (!b) return;
+    this.close(); this.book = b; S.lastBook = id; saveS();
+    if (!b.chunkSize) { b.chunkSize = Math.min(modelCaps(b.modelId).max || 2500, 1500); await DB.put('books', b); }
+    this.ch = Math.min(b.pos.ch, b.chapters.length - 1); this.idx = b.pos.idx; this.startT = b.pos.t || 0;
+    await this.load(this.ch); this.idx = Math.min(this.idx, this.chunks.length - 1);
+    this.render(); setStatus(b.voiceId ? 'Ready.' : 'Pick a narrator in the Narrator tab.', b.voiceId ? '' : 'warn');
+    renderTargets();
+  },
+  close() { this.pause(); this.book = null; this.cache.clear(); this.render(); },
+  async chunksFor(ch) {
+    if (this.cache.has(ch)) return this.cache.get(ch);
+    const k = ckey(this.book.id, ch), rec = await DB.get('chapters', k);
+    if (!rec) throw new Error('Chapter text missing from storage.');
+    if (!rec.chunks || rec.cs !== this.book.chunkSize) { rec.chunks = chunkText(rec.text, this.book.chunkSize); rec.cs = this.book.chunkSize; await DB.put('chapters', rec, k); }
+    if (this.cache.size > 4) this.cache.delete(this.cache.keys().next().value);
+    this.cache.set(ch, rec.chunks); return rec.chunks;
+  },
+  async load(ch) { this.chunks = await this.chunksFor(ch); this.ch = ch; },
+  keyFor(ch, idx, text) { return `${this.book.id}|${pad(ch)}|${pad(idx)}|${sigOf(this.book)}|${hash(text)}`; },
+  // returns {blob,key}; reads saved audio or generates it (deduplicated)
+  async part(ch, idx, cancelled) {
+    const b = this.book, chunks = await this.chunksFor(ch), text = applyPron(chunks[idx], b.pron), key = this.keyFor(ch, idx, text);
+    const hit = await DB.get('audio', key); if (hit?.blob) return {blob: hit.blob, key};
+    if (inflight.has(key)) return {blob: await inflight.get(key), key};
+    const p = (async () => {
+      const prev = idx > 0 ? applyPron(chunks[idx - 1], b.pron).slice(-500) : '';
+      const next = idx < chunks.length - 1 ? applyPron(chunks[idx + 1], b.pron).slice(0, 500) : '';
+      const blob = await ttsRetry(text, b, prev, next, cancelled, `Chapter ${ch + 1}, part ${idx + 1}`);
+      try { await DB.put('audio', {blob, bytes: blob.size, at: Date.now()}, key); }
+      catch (e) { if (/quota/i.test(e.name + e.message)) throw Object.assign(new Error('Phone storage is full. Delete audio in Settings → Storage, or turn on auto-delete.'), {fatal: true}); throw e; }
+      b.audioBytes = (b.audioBytes || 0) + blob.size; this.saveBook();
+      return blob;
+    })().finally(() => inflight.delete(key));
+    inflight.set(key, p);
+    return {blob: await p, key};
+  },
+  saveBook() { if (this.book) DB.put('books', this.book).catch(() => {}); },
+  savePos(force) {
+    if (!this.book) return; const now = Date.now(); if (!force && now - this.lastSave < 4000) return; this.lastSave = now;
+    this.book.pos = {ch: this.ch, idx: this.idx, t: audio.currentTime || 0}; this.saveBook();
+  },
+  async play() {
+    if (!this.book) return;
+    if (!this.book.voiceId) { toast('Choose a narrator first.'); show('narrator'); return; }
+    this.playing = true; this.renderBtn();
+    if (audio.src && audio.paused && this.curKey && !audio.ended) { try { await audio.play(); this.pump(); return; } catch {} }
+    await this.go(this.ch, this.idx, this.startT || 0);
+  },
+  pause() { this.playing = false; this.token++; this.pumpGen++; try { audio.pause(); } catch {} this.startT = audio.currentTime || 0; this.savePos(true); this.renderBtn(); },
+  async go(ch, idx, t = 0) {
+    const tok = ++this.token;
+    try {
+      if (ch !== this.ch) { await this.load(ch); this.autoClean(); }
+      this.idx = idx; this.startT = 0; this.render(); this.savePos(true);
+      setStatus('Preparing narration…');
+      const {blob, key} = await this.part(ch, idx, () => tok !== this.token);
+      if (tok !== this.token) return;
+      if (this.url) URL.revokeObjectURL(this.url);
+      this.url = URL.createObjectURL(blob); this.curKey = key; audio.src = this.url;
+      audio.playbackRate = +$('#rate').value;
+      if (t) audio.addEventListener('loadedmetadata', () => { try { audio.currentTime = Math.min(t, (audio.duration || t) - 0.5); } catch {} }, {once: true});
+      if (this.playing) { await audio.play(); setStatus('Playing.', 'ok'); }
+      this.media();
+      this.pump();
+    } catch (e) {
+      if (e.cancelled || tok !== this.token) return;
+      if (e.name === 'NotAllowedError') { this.playing = false; this.renderBtn(); setStatus('Tap play to continue.'); return; }
+      this.playing = false; this.renderBtn(); setStatus(e.message, 'bad'); if (e.fatal) toast(e.message);
+    }
+  },
+  async next() {
+    if (this.idx + 1 < this.chunks.length) return this.go(this.ch, this.idx + 1);
+    if (this.ch + 1 < this.book.chapters.length) return this.go(this.ch + 1, 0);
+    this.playing = false; this.renderBtn(); setStatus('You reached the end of the book.', 'ok');
+  },
+  // background generation: keeps the next N minutes ready, one request at a time
+  async pump() {
+    const g = ++this.pumpGen, b = this.book;
+    const wantMin = Math.max(2, +S.bufMin || 10), estSec = b.chunkSize / 15, need = Math.ceil(wantMin * 60 / estSec);
+    let ch = this.ch, idx = this.idx, ready = 0;
+    try {
+      for (let k = 0; k < need; k++) {
+        if (g !== this.pumpGen || !this.playing || b !== this.book) return;
+        let ck = await this.chunksFor(ch);
+        idx++; if (idx >= ck.length) { ch++; idx = 0; if (ch >= b.chapters.length) break; ck = await this.chunksFor(ch); }
+        await this.part(ch, idx, () => g !== this.pumpGen || !this.playing);
+        ready++;
+        $('#buffer').textContent = `About ${Math.round(ready * estSec / 60)} min ready ahead.`;
+      }
+      if (g === this.pumpGen && this.playing && $('#status').className === 'warn') setStatus('Playing.', 'ok');
+    } catch (e) {
+      if (e.cancelled) return;
+      setStatus(e.message, 'bad'); if (e.fatal) toast(e.message);
+    }
+  },
+  async autoClean() {
+    if (!S.autoClean || !this.book) return;
+    const upto = this.ch - Math.max(0, +S.keepCh || 0);
+    if (upto <= 0) return;
+    const freed = await DB.purge(range(this.book.id + '|', this.book.id + '|' + pad(upto) + '|'));
+    if (freed) { this.book.audioBytes = Math.max(0, (this.book.audioBytes || 0) - freed); this.saveBook(); }
+  },
+  seek(d) {
+    if (!audio.src) return;
+    const t = (audio.currentTime || 0) + d;
+    if (t < 0 && this.idx > 0) return this.go(this.ch, this.idx - 1, 9999);
+    if (audio.duration && t >= audio.duration) return this.next();
+    audio.currentTime = Math.max(0, t);
+  },
+  media() {
+    if (!('mediaSession' in navigator) || !this.book) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({title: this.book.chapters[this.ch].t, artist: this.book.voiceName || '', album: this.book.title, artwork: [{src: 'icon.png', sizes: '512x512', type: 'image/png'}]});
+    } catch {}
+  },
+  renderBtn() { $('#playIcon').innerHTML = this.playing ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l13-8z"/>'; $('#playBtn').setAttribute('aria-label', this.playing ? 'Pause' : 'Play'); },
+  render() {
+    const b = this.book;
+    $('#noBook').style.display = b ? 'none' : 'block'; $('#playerUI').style.display = b ? 'block' : 'none';
+    if (!b) return;
+    $('#pTitle').textContent = b.title;
+    $('#pMeta').textContent = `Narrator: ${b.voiceName || 'not set'} · Model: ${b.modelId}`;
+    $('#pChapter').textContent = `${this.ch + 1}. ${b.chapters[this.ch].t}`;
+    $('#pPart').textContent = `Part ${this.idx + 1} of ${this.chunks.length} · Chapter ${this.ch + 1} of ${b.chapters.length.toLocaleString()}`;
+    $('#readAlong').textContent = this.chunks[this.idx] || '';
+    $('#readAlong').scrollTop = 0;
+    this.renderChapters(); this.renderBtn();
+  },
+  renderChapters() {
+    // only draw chapters near the current one so books with thousands of chapters stay fast
+    const b = this.book, from = Math.max(0, this.ch - 30), to = Math.min(b.chapters.length, this.ch + 70);
+    let h = from > 0 ? `<button data-ch="0">⤒ Back to chapter 1</button>` : '';
+    for (let i = from; i < to; i++) h += `<button data-ch="${i}" class="${i === this.ch ? 'cur' : ''}">${i + 1}. ${esc(b.chapters[i].t)}</button>`;
+    if (to < b.chapters.length) h += `<button data-ch="${Math.min(b.chapters.length - 1, to + 29)}">Later chapters ⤓</button>`;
+    $('#chList').innerHTML = h;
+  },
+};
+audio.addEventListener('ended', () => { if (Player.playing) Player.next(); });
+audio.addEventListener('timeupdate', () => Player.savePos());
+audio.addEventListener('pause', () => { if (Player.playing && !audio.ended && document.visibilityState === 'hidden') { /* iOS interruption, e.g. a phone call */ Player.playing = false; Player.renderBtn(); Player.savePos(true); } });
+audio.addEventListener('error', async () => {
+  if (!Player.curKey || !Player.book) return;
+  // damaged audio file: remove it and generate that part again
+  await DB.del('audio', Player.curKey).catch(() => {}); Player.curKey = null;
+  if (Player.playing) Player.go(Player.ch, Player.idx);
+});
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') Player.savePos(true); else if (Player.playing) Player.pump(); });
+addEventListener('pagehide', () => Player.savePos(true));
+addEventListener('online', () => { if (Player.playing) Player.pump(); });
+if ('mediaSession' in navigator) {
+  const ms = navigator.mediaSession, h = (a, f) => { try { ms.setActionHandler(a, f); } catch {} };
+  h('play', () => Player.play()); h('pause', () => Player.pause());
+  h('seekbackward', () => Player.seek(-15)); h('seekforward', () => Player.seek(15));
+  h('previoustrack', () => Player.go(Player.ch, Math.max(0, Player.idx - 1))); h('nexttrack', () => Player.next());
+}
+$('#playBtn').onclick = () => Player.playing ? Player.pause() : Player.play();
+$('#back15').onclick = () => Player.seek(-15);
+$('#fwd15').onclick = () => Player.seek(15);
+$('#prevCh').onclick = () => { if (Player.ch > 0) { Player.playing ? Player.go(Player.ch - 1, 0) : jump(Player.ch - 1); } };
+$('#nextCh').onclick = () => { if (Player.ch + 1 < Player.book.chapters.length) { Player.playing ? Player.go(Player.ch + 1, 0) : jump(Player.ch + 1); } };
+$('#rate').onchange = e => { audio.playbackRate = +e.target.value; };
+async function jump(ch) { Player.token++; Player.pumpGen++; try { audio.pause(); } catch {} audio.removeAttribute('src'); Player.curKey = null; await Player.load(ch); Player.idx = 0; Player.startT = 0; Player.savePos(true); Player.render(); }
+$('#chList').addEventListener('click', e => { const c = e.target.closest('[data-ch]'); if (!c) return; const n = +c.dataset.ch; Player.playing ? Player.go(n, 0) : jump(n); });
+$('#genChapter').onclick = async () => {
+  const b = Player.book, ch = Player.ch, ck = await Player.chunksFor(ch), btn = $('#genChapter'); btn.disabled = true;
+  try { for (let i = 0; i < ck.length; i++) { btn.textContent = `Generating ${i + 1} of ${ck.length}…`; await Player.part(ch, i, () => Player.book !== b); } toast('Chapter saved on this phone.', true); }
+  catch (e) { if (!e.cancelled) toast(e.message); }
+  finally { btn.disabled = false; btn.textContent = 'Generate whole chapter now'; }
+};
+$('#regenChapter').onclick = async () => {
+  const b = Player.book; if (!b) return;
+  if (!confirm(`Delete this chapter's audio for narrator “${b.voiceName}” and make it again? This uses ElevenLabs credits.`)) return;
+  const sig = '|' + sigOf(b) + '|', was = Player.playing; Player.pause();
+  const freed = await DB.purge(chapterRange(b.id, Player.ch), k => k.includes(sig));
+  b.audioBytes = Math.max(0, (b.audioBytes || 0) - freed); Player.saveBook(); audio.removeAttribute('src'); Player.curKey = null;
+  toast('Old audio removed. New audio will be made as you listen.', true);
+  if (was) { Player.playing = true; Player.go(Player.ch, 0); } else { Player.idx = 0; Player.render(); }
+};
+
+/* ================= narrator ================= */
+let VOICES = [], selVoice = null, editVs = {...DEF_VS}, editModel = '', editPron = [];
+const TYPE = {generated: 'Voice Design', cloned: 'Instant clone', professional: 'Professional clone', premade: 'ElevenLabs default', famous: 'Library', high_quality: 'Library'};
+function targetBook() { const v = $('#target').value; return v === '__default' ? null : BOOKS.find(b => b.id === v) || null; }
+function renderTargets() {
+  const t = $('#target'), cur = t.value || (Player.book ? Player.book.id : '__default');
+  t.innerHTML = `<option value="__default">Default for new books</option>` + BOOKS.map(b => `<option value="${esc(b.id)}">${esc(b.title)}</option>`).join('');
+  t.value = [...t.options].some(o => o.value === cur) ? cur : '__default';
+  loadTarget();
+}
+function loadTarget() {
+  const b = targetBook();
+  const vid = b ? b.voiceId : S.defVoice, vname = b ? b.voiceName : S.defVoiceName;
+  selVoice = vid ? (VOICES.find(v => v.voice_id === vid) || {voice_id: vid, name: vname || vid}) : null;
+  editVs = {...DEF_VS, ...(b ? b.vs : S.defVs)};
+  editModel = (b ? b.modelId : S.defModel) || S.model;
+  editPron = b ? (b.pron || []).map(x => [...x]) : [];
+  $('#saveMsg').textContent = '';
+  renderVoices(); renderModels(); renderPron();
+}
+$('#target').onchange = loadTarget;
+async function fetchVoices() {
+  let list = [];
+  try {
+    let token = '';
+    for (let n = 0; n < 50; n++) {
+      const j = await apiGet('/v2/voices?page_size=100&include_total_count=false' + (token ? '&next_page_token=' + encodeURIComponent(token) : ''));
+      list.push(...(j.voices || [])); if (!j.has_more || !j.next_page_token) break; token = j.next_page_token;
+    }
+  } catch (e) { if (e.http === 401) throw e; list = (await apiGet('/v1/voices')).voices || []; }
+  return list;
+}
+async function fetchModels() { try { MODELS = (await apiGet('/v1/models')).filter(m => m.can_do_text_to_speech !== false); await DB.put('kv', MODELS, 'models'); } catch (e) { if (!MODELS.length) throw e; } }
+$('#loadVoices').onclick = async () => {
+  const b = $('#loadVoices'); b.disabled = true; b.textContent = 'Loading…';
+  try { await fetchModels(); VOICES = await fetchVoices(); await DB.put('kv', VOICES, 'voices'); loadTarget(); }
+  catch (e) { toast('Could not load voices: ' + e.message); renderModels(); }
+  finally { b.disabled = false; b.textContent = 'Reload my ElevenLabs voices'; }
+};
+let sampleAudio;
+function renderVoices() {
+  const q = $('#vSearch').value.trim().toLowerCase(), f = $('#vFilter').value;
+  const list = VOICES.filter(v => (!q || (v.name + ' ' + (v.description || '') + ' ' + Object.values(v.labels || {}).join(' ')).toLowerCase().includes(q))
+    && (!f || (f === 'fav' ? S.favorites.includes(v.voice_id) : v.category === f)))
+    .sort((a, b) => (S.favorites.includes(b.voice_id) - S.favorites.includes(a.voice_id)) || a.name.localeCompare(b.name));
+  $('#voiceCount').textContent = VOICES.length ? `${VOICES.length} voices on your account` : '';
+  $('#voiceList').innerHTML = list.map(v => `<div class="voice ${selVoice?.voice_id === v.voice_id ? 'sel' : ''}" data-id="${esc(v.voice_id)}">
+      <div><b>${esc(v.name)}</b><span class="tag">${esc(TYPE[v.category] || v.category || 'Voice')}</span> <span class="mute">${esc(Object.values(v.labels || {}).slice(0, 3).join(' · '))}</span></div>
+      <button class="star ${S.favorites.includes(v.voice_id) ? 'on' : ''}" data-fav aria-label="Favorite">★</button>
+      ${v.preview_url ? `<button data-sample aria-label="Play sample">▶</button>` : '<span></span>'}
+    </div>`).join('') || `<p class="mute" style="padding:12px">${VOICES.length ? 'No voices match.' : 'Tap “Load my ElevenLabs voices”. Voices you design or clone on the ElevenLabs website show up here.'}</p>`;
+  $('#selVoice').textContent = selVoice ? selVoice.name : 'None';
+  $('#selVoiceId').textContent = selVoice ? `Voice ID ${selVoice.voice_id}${selVoice.category ? ' · ' + (TYPE[selVoice.category] || selVoice.category) : ''}` : '';
+}
+$('#vSearch').oninput = renderVoices; $('#vFilter').onchange = renderVoices;
+$('#voiceList').addEventListener('click', e => {
+  const row = e.target.closest('.voice'); if (!row) return;
+  const v = VOICES.find(x => x.voice_id === row.dataset.id);
+  if (e.target.closest('[data-fav]')) { const i = S.favorites.indexOf(v.voice_id); i < 0 ? S.favorites.push(v.voice_id) : S.favorites.splice(i, 1); saveS(); renderVoices(); return; }
+  if (e.target.closest('[data-sample]')) { try { sampleAudio?.pause(); sampleAudio = new Audio(v.preview_url); sampleAudio.play().catch(() => toast('Could not play the sample.')); } catch {} return; }
+  selVoice = v; renderVoices(); renderModels();
+});
+function renderModels() {
+  const opts = MODELS.length ? MODELS : [{model_id: editModel, name: editModel}];
+  if (!opts.some(m => m.model_id === editModel)) opts.unshift({model_id: editModel, name: editModel + ' (not on your account list)'});
+  $('#modelSel').innerHTML = opts.map(m => `<option value="${esc(m.model_id)}">${esc(m.name)} (${esc(m.model_id)})</option>`).join('');
+  $('#modelSel').value = editModel;
+  const c = modelCaps(editModel), yn = (ok, t) => `<span class="tag ${ok ? 'yes' : 'no'}">${t}</span>`;
+  const tuned = selVoice?.high_quality_base_model_ids || [];
+  $('#compat').innerHTML = c.known ? `<div class="row">${yn(true, 'Stability')} ${yn(true, 'Similarity')} ${yn(c.style, 'Style')} ${yn(c.speed, 'Speed')} ${yn(c.boost, 'Speaker boost')}</div>
+    <p class="mute" style="margin:8px 0 0">Up to ${c.max.toLocaleString()} characters per request · ${c.langs} languages${tuned.length ? `<br>This voice is fine-tuned for: ${esc(tuned.join(', '))}${tuned.includes(editModel) ? ' (includes this model)' : ''}` : ''}</p>`
+    : `<p class="mute" style="margin:0">Load your voices to see what this model supports. Until then only stability and similarity are sent.</p>`;
+  renderVs();
+}
+$('#modelSel').onchange = e => { editModel = e.target.value; renderModels(); };
+function renderVs() {
+  const c = modelCaps(editModel);
+  const rows = [['stability', 'Stability', 0, 1, 0.05, 'Lower is more expressive, higher is steadier.'], ['similarity', 'Similarity boost', 0, 1, 0.05, 'How closely to match the original voice.']];
+  if (c.style) rows.push(['style', 'Style', 0, 1, 0.05, 'Exaggerates the speaker\'s style. Can reduce stability.']);
+  if (c.speed) rows.push(['speed', 'Speed', 0.7, 1.2, 0.05, 'Speaking pace in the generated audio.']);
+  $('#vsBox').innerHTML = rows.map(([k, l, mn, mx, st, hint]) => `<label for="vs-${k}">${l}</label><div class="slider"><input type="range" id="vs-${k}" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${editVs[k]}"><span id="vsv-${k}">${(+editVs[k]).toFixed(2)}</span></div><div class="mute">${hint}</div>`).join('')
+    + (c.boost ? `<label class="row" style="color:var(--ink)"><input type="checkbox" id="vs-boost" ${editVs.boost ? 'checked' : ''} style="width:22px;height:22px"> Speaker boost</label>` : '')
+    + (/^eleven_v4/.test(editModel) ? `<p class="mute">Eleven v4 doesn't support style or speed settings. Use Playback speed on the Listen tab instead. Bracket tags like [whispering] in the preview text direct delivery.</p>` : '');
+}
+$('#vsBox').addEventListener('input', e => { const k = e.target.dataset.k; if (k) { editVs[k] = +e.target.value; $('#vsv-' + k).textContent = editVs[k].toFixed(2); } if (e.target.id === 'vs-boost') editVs.boost = e.target.checked; });
+function renderPron() {
+  const b = targetBook();
+  $('#pronList').innerHTML = b ? editPron.map((p, i) => `<div class="pron"><input type="text" data-p="${i}" data-j="0" value="${esc(p[0])}" placeholder="Word in book" aria-label="Word in book"><input type="text" data-p="${i}" data-j="1" value="${esc(p[1])}" placeholder="Say it as" aria-label="Say it as"><button data-rm="${i}" aria-label="Remove">✕</button></div>`).join('') : '<p class="mute">Pick a book above to set pronunciations for it.</p>';
+  $('#addPron').style.display = b ? '' : 'none';
+}
+$('#pronList').addEventListener('input', e => { const i = e.target.dataset.p; if (i != null) editPron[+i][+e.target.dataset.j] = e.target.value; });
+$('#pronList').addEventListener('click', e => { const r = e.target.closest('[data-rm]'); if (r) { editPron.splice(+r.dataset.rm, 1); renderPron(); } });
+$('#addPron').onclick = () => { editPron.push(['', '']); renderPron(); };
+let pvUrl;
+$('#pvBtn').onclick = async () => {
+  const btn = $('#pvBtn'), st = $('#pvStatus'), text = applyPron($('#pvText').value.trim().slice(0, 1000), editPron);
+  if (!text) return; btn.disabled = true; st.textContent = 'Generating preview…';
+  try {
+    const blob = await ttsOnce(text, selVoice?.voice_id, editModel, editVs, '', '');
+    if (pvUrl) URL.revokeObjectURL(pvUrl); pvUrl = URL.createObjectURL(blob);
+    const a = $('#pvAudio'); a.src = pvUrl; a.style.display = 'block'; await a.play().catch(() => {});
+    st.textContent = 'Not saved. Tap Save narrator if you like it.';
+  } catch (e) { st.textContent = ''; toast('Preview failed: ' + e.message); }
+  finally { btn.disabled = false; }
+};
+$('#saveNarr').onclick = async () => {
+  if (!selVoice) { toast('Pick a voice first.'); return; }
+  const b = targetBook(), pron = editPron.filter(p => p[0].trim() && p[1].trim()).map(p => [p[0].trim(), p[1].trim()]);
+  if (b) {
+    const narr = {voiceId: selVoice.voice_id, voiceName: selVoice.name, modelId: editModel, vs: {...editVs}, pron};
+    if (Player.book?.id === b.id) { Object.assign(Player.book, narr); await DB.put('books', Player.book); Player.render(); if (Player.playing) Player.pump(); }
+    else { const fresh = await DB.get('books', b.id); Object.assign(fresh, narr); await DB.put('books', fresh); }
+    Object.assign(b, narr);
+    $('#saveMsg').textContent = `Saved for “${b.title}”.`;
+  } else {
+    Object.assign(S, {defVoice: selVoice.voice_id, defVoiceName: selVoice.name, defModel: editModel, defVs: {...editVs}}); await saveS();
+    $('#saveMsg').textContent = 'Saved as the default for new books.';
+  }
+  renderLibrary();
+};
+
+/* ================= settings & storage ================= */
+function fillSettings() {
+  $('#apiKey').value = S.apiKey; $('#defModel').value = S.model; $('#fmt').value = S.format; $('#bufMin').value = S.bufMin;
+  $('#useCtx').checked = S.useCtx; $('#autoClean').checked = S.autoClean; $('#keepCh').value = S.keepCh;
+}
+$('#saveKey').onclick = async () => { S.apiKey = $('#apiKey').value.trim(); await saveS(); $('#keyMsg').textContent = 'Key saved on this phone.'; renderLibrary(); };
+$('#testKey').onclick = async () => {
+  try { const j = await apiGet('/v1/user/subscription'); $('#keyMsg').textContent = `Key works. Plan: ${j.tier}. Credits used ${(j.character_count || 0).toLocaleString()} of ${(j.character_limit || 0).toLocaleString()}.`; }
+  catch (e) { $('#keyMsg').textContent = 'Check failed: ' + e.message; }
+};
+$('#saveSettings').onclick = async () => {
+  S.model = $('#defModel').value.trim() || 'eleven_v4'; S.format = $('#fmt').value; S.bufMin = Math.min(60, Math.max(2, +$('#bufMin').value || 10));
+  S.useCtx = $('#useCtx').checked; ctxOff = false; S.autoClean = $('#autoClean').checked; S.keepCh = Math.max(0, +$('#keepCh').value || 0);
+  await saveS(); $('#setMsg').textContent = 'Saved.'; if (S.autoClean) Player.autoClean(); renderStorage();
+};
+async function renderStorage() {
+  let est = {}, persisted = false;
+  try { est = await navigator.storage?.estimate() || {}; persisted = await navigator.storage?.persisted?.(); } catch {}
+  const books = await DB.all('books').catch(() => []);
+  $('#storeInfo').innerHTML = `<div>Used ${fmtMB(est.usage || 0)}${est.quota ? ' of about ' + fmtMB(est.quota) + ' available to this app' : ''}.</div>
+    <div class="mute">${persisted ? 'Protected: iOS won\'t clear this app\'s storage on its own.' : 'Add this app to your Home Screen so iOS keeps your books and audio.'}</div>
+    ${books.map(b => `<div class="row" style="justify-content:space-between;margin-top:10px"><span>${esc(b.title)}: ${fmtMB(b.audioBytes || 0)}</span><button data-clear="${esc(b.id)}">Delete audio</button></div>`).join('')}`;
+}
+$('#storeInfo').addEventListener('click', async e => {
+  const c = e.target.closest('[data-clear]'); if (!c) return;
+  const b = await DB.get('books', c.dataset.clear); if (!b || !confirm(`Delete all generated audio for “${b.title}”? The book stays. Making the audio again uses credits.`)) return;
+  if (Player.book?.id === b.id) { Player.pause(); audio.removeAttribute('src'); Player.curKey = null; }
+  await DB.purge(bookRange(b.id)); b.audioBytes = 0; await DB.put('books', b);
+  if (Player.book?.id === b.id) Player.book.audioBytes = 0;
+  renderStorage(); renderLibrary();
+});
+
+/* ================= navigation & start ================= */
+function show(v) {
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'settings') { fillSettings(); renderStorage(); }
+  if (v === 'narrator') renderTargets();
+  if (v === 'library') renderLibrary();
+  scrollTo(0, 0);
+}
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => show(b.dataset.v));
+
+(async () => {
+  try { await DB.open(); }
+  catch (e) { toast('This browser blocked storage. Open the app in Safari (not private browsing).'); return; }
+  S = {...S, ...(await DB.get('kv', 'settings') || {})};
+  MODELS = await DB.get('kv', 'models') || []; VOICES = await DB.get('kv', 'voices') || [];
+  if (VOICES.length) $('#loadVoices').textContent = 'Reload my ElevenLabs voices';
+  try { navigator.storage?.persist?.(); } catch {}
+  await renderLibrary();
+  if (S.lastBook && BOOKS.some(b => b.id === S.lastBook)) await Player.open(S.lastBook); else Player.render();
+  if (S.apiKey && !MODELS.length) fetchModels().then(renderModels).catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+}
+</script>
+</body>
+</html>
